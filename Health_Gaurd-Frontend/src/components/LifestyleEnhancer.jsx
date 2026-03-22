@@ -93,6 +93,21 @@ export default function LifestyleEnhancer() {
     }
   };
 
+  const handleExtractedData = (data) => {
+    if (!data) return;
+    setFormData((prev) => ({
+      ...prev,
+      blood_hemoglobin: data.hemoglobin || prev.blood_hemoglobin,
+      blood_wbc: data.wbc || prev.blood_wbc,
+      blood_platelets: data.platelets || prev.blood_platelets,
+      lipid_cholesterol: data.cholesterol || prev.lipid_cholesterol,
+      lipid_hdl: data.hdl || prev.lipid_hdl,
+      lipid_ldl: data.ldl || prev.lipid_ldl,
+      lipid_triglycerides: data.triglycerides || prev.lipid_triglycerides,
+    }));
+    alert("Report processed! Values have been auto-filled where found.");
+  };
+
   /* ----------------------------------
      Step Content
   ---------------------------------- */
@@ -102,7 +117,7 @@ export default function LifestyleEnhancer() {
       case 1:
         return (
           <StepCard title="Blood Profile (CBC)" icon={<Activity />}>
-            <ReportUpload />
+            <ReportUpload onExtract={handleExtractedData} />
             <Grid>
               <InputField label="Hemoglobin" name="blood_hemoglobin" value={formData.blood_hemoglobin} onChange={handleChange} unit="g/dL" />
               <InputField label="WBC Count" name="blood_wbc" value={formData.blood_wbc} onChange={handleChange} unit="/µL" />

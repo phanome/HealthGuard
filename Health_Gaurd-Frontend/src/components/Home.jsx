@@ -15,12 +15,12 @@ export default function Home() {
               Your personal AI health companion. Predict potential conditions and optimize your lifestyle with precision data.
             </p>
             <div className="mt-8 flex gap-4">
-              <Link to="/syc">
+              <Link to="/symptom-checker">
                 <button className="bg-white text-teal-700 px-6 py-3 rounded-full font-semibold shadow-lg hover:bg-teal-50">
                   Check Symptoms <ArrowRight className="ml-2 h-4 w-4" />
                 </button>
               </Link>
-              <Link to="/">
+              <Link to="/lifestyle-enhancer">
                 <button className="bg-teal-700/50 border border-teal-400/30 text-white px-6 py-3 rounded-full backdrop-blur-sm hover:bg-teal-700/70">
                   Analyze Lifestyle
                 </button>
@@ -40,7 +40,7 @@ export default function Home() {
           <p className="text-slate-600 mt-3">
             Chat with our intelligent bot about your symptoms and get instant analysis.
           </p>
-          <Link to="/syc" className="text-teal-600 font-semibold mt-4 inline-flex items-center">
+          <Link to="/symptom-checker" className="text-teal-600 font-semibold mt-4 inline-flex items-center">
             Start Assessment <ArrowRight className="ml-2" />
           </Link>
         </motion.div>
@@ -51,7 +51,7 @@ export default function Home() {
           <p className="text-slate-600 mt-3">
             Upload health data and receive a personalized wellness plan.
           </p>
-          <Link to="/LifestyleEnhancer" className="text-indigo-600 font-semibold mt-4 inline-flex items-center">
+          <Link to="/lifestyle-enhancer" className="text-indigo-600 font-semibold mt-4 inline-flex items-center">
             View Dashboard <ArrowRight className="ml-2" />
           </Link>
         </motion.div>

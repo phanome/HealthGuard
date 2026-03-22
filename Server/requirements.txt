@@ -8,3 +8,5 @@ pillow
 pytesseract
 pdf2image
 huggingface-hub
+python-multipart
+requests

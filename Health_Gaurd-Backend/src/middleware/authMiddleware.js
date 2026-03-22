@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
-export const authMiddleware = async (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
@@ -17,13 +17,17 @@ export const authMiddleware = async (req, res, next) => {
     const user = await User.findById(decoded.id).select("-password");
 
     if (!user) {
-      return res.status(401).json({ message: "Invalid token - user not found" });
+      return res
+        .status(401)
+        .json({ message: "Invalid token - user not found" });
     }
 
     req.user = user;
     next();
   } catch (err) {
     console.error("Auth Middleware Error:", err);
-    res.status(401).json({ message: "Unauthorized" });
+    return res.status(401).json({ message: "Unauthorized" });
   }
 };
+
+export default authMiddleware;

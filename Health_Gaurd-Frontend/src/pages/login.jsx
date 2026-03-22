@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import api from "../api/api";
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useContext(AuthContext);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,11 +25,11 @@ export default function Login() {
         password,
       });
 
-      // Save token
-      localStorage.setItem("token", res.data.token);
+      // Save token and context
+      login(res.data.user, res.data.token);
 
       // Redirect
-      navigate("/profile");
+      navigate("/");
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || "Login failed");

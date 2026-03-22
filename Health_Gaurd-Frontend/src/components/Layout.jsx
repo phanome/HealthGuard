@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useContext } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Activity,
@@ -9,9 +9,11 @@ import {
 } from "lucide-react";
 import { cn } from "../libb/utils.js";
 import AvatarMenu from "./AvatarMenu";
+import { AuthContext } from "../context/AuthContext";
 
 export default function Layout({ children }) {
   const location = useLocation();
+  const { user } = useContext(AuthContext);
 
   const navItems = [
     { name: "Home", path: "/", icon: Home },
@@ -75,9 +77,18 @@ export default function Layout({ children }) {
       {/* ---------------- MAIN CONTENT AREA ---------------- */}
       <div className="md:ml-64 min-h-screen relative">
 
-        {/* Avatar Menu */}
+        {/* Avatar Menu or Login */}
         <div className="absolute top-4 right-6 z-50">
-          <AvatarMenu />
+          {user ? (
+            <AvatarMenu />
+          ) : (
+            <Link
+              to="/login"
+              className="bg-teal-600 text-white px-5 py-2 rounded-lg text-sm font-semibold shadow hover:bg-teal-700 transition"
+            >
+              Login
+            </Link>
+          )}
         </div>
 
         {/* Render Page Content */}
