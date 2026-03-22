@@ -1,0 +1,55 @@
+# ==========================================================
+# Render Blueprint — deploys both Backend + AI Server
+# https://render.com/docs/blueprint-spec
+# ==========================================================
+
+services:
+  # ----------------------------------------------------------
+  # 1. Node.js Backend (Express API + Auth + Proxy)
+  # ----------------------------------------------------------
+  - type: web
+    name: healthguard-backend
+    runtime: node
+    rootDir: Health_Gaurd-Backend
+    buildCommand: npm install
+    startCommand: node src/index.js
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8080"
+      - key: MONGO_URI
+        sync: false        # Set manually in Render dashboard
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: "7d"
+      - key: FIREWORKS_API_KEY
+        sync: false
+      - key: FIREWORKS_MODEL
+        value: accounts/fireworks/models/gpt-oss-20b
+      - key: FRONTEND_ORIGIN
+        sync: false        # Set to your Vercel frontend URL
+      - key: PYTHON_SERVER_URL
+        sync: false        # Set to your Python Render service URL
+
+  # ----------------------------------------------------------
+  # 2. Python FastAPI (AI Engine + OCR)
+  # ----------------------------------------------------------
+  - type: web
+    name: healthguard-ai
+    runtime: python
+    rootDir: Server
+    buildCommand: |
+      apt-get update && apt-get install -y tesseract-ocr poppler-utils
+      pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    plan: free
+    envVars:
+      - key: FIREWORKS_API_KEY
+        sync: false
+      - key: FIREWORKS_MODEL
+        value: accounts/fireworks/models/gpt-oss-20b
+      - key: PORT
+        value: "5500"
