@@ -16,8 +16,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application code
 COPY . .
 
-# Expose port
+# Expose port (Render will use its own PORT env var)
 EXPOSE 5500
 
-# Start FastAPI via uvicorn
-CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "5500"]
+# Start FastAPI via uvicorn — uses Render's PORT or falls back to 5500
+CMD uvicorn server:app --host 0.0.0.0 --port ${PORT:-5500}
