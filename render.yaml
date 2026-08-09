@@ -41,9 +41,7 @@ services:
     name: healthguard-ai
     runtime: python
     rootDir: Server
-    buildCommand: |
-      apt-get update && apt-get install -y tesseract-ocr poppler-utils
-      pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt
     startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
     plan: free
     envVars:
@@ -51,5 +49,3 @@ services:
         sync: false
       - key: FIREWORKS_MODEL
         value: accounts/fireworks/models/gpt-oss-20b
-      - key: PORT
-        value: "5500"
