@@ -79,6 +79,33 @@ def ask_fireworks(prompt: str, model: str = FIRE_MODEL, max_tokens: int = 800):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Fireworks Error: {e}")
 
+def extract_json_from_text(text: str) -> dict:
+    """Extract first valid JSON object from a string (handles markdown code blocks)."""
+    # Try direct parse first
+    try:
+        return json.loads(text)
+    except:
+        pass
+
+    # Strip markdown code blocks: ```json ... ``` or ``` ... ```
+    stripped = re.sub(r"```(?:json)?\s*", "", text)
+    stripped = re.sub(r"```", "", stripped)
+    try:
+        return json.loads(stripped.strip())
+    except:
+        pass
+
+    # Find first { ... } block
+    match = re.search(r"\{[\s\S]*\}", text)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except:
+            pass
+
+    return {"raw_output": text}
+
+
 # ----------------------------------------------------------
 # SYMPTOM CHECKER
 # ----------------------------------------------------------
@@ -87,9 +114,9 @@ def symptom_checker(req: SymptomRequest):
     symptoms = req.message.strip()
 
     prompt = f"""
-You are a medical assistant. Analyze symptoms and return STRICT JSON ONLY.
+You are a medical assistant. Analyze symptoms and return STRICT JSON ONLY — no markdown, no explanation, no code blocks.
 
-Example format:
+Required format:
 {{
   "conditions": [{{ "name": "Condition A", "probability": "70%" }}],
   "tests": [{{ "name": "Test A", "description": "Reason" }}],
@@ -98,16 +125,12 @@ Example format:
   "disclaimer": {{ "text": "Disclaimer" }}
 }}
 
-Now analyze: {symptoms}
+Symptoms to analyze: {symptoms}
 """
 
     raw = ask_fireworks(prompt)
 
-    try:
-        parsed = json.loads(raw)
-    except:
-        parsed = {"raw_output": raw}
-
+    parsed = extract_json_from_text(raw)
     return {"response": parsed}
 
 # ----------------------------------------------------------

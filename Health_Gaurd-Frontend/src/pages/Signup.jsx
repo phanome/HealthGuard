@@ -43,11 +43,12 @@ export default function Signup() {
 
     } catch (err) {
       console.error("Signup Error:", err);
-      alert(
+      const message =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        "Signup failed"
-      );
+        err.message ||
+        "Signup failed. Please try again.";
+      alert(message);
     }
   };
 
