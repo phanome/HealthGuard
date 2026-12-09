@@ -23,22 +23,28 @@ import requests
 # ----------------------------------------------------------
 load_dotenv()
 
-FIRE_API_KEY = os.getenv("FIREWORKS_API_KEY")
-FIRE_MODEL = os.getenv("FIREWORKS_MODEL", "accounts/fireworks/models/llama-v3-8b-instruct")
-FIRE_URL = "https://api.fireworks.ai/inference/v1/chat/completions"
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+if GROQ_API_KEY:
+    API_KEY = GROQ_API_KEY
+    MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
+else:
+    API_KEY = os.getenv("FIREWORKS_API_KEY")
+    MODEL = os.getenv("FIREWORKS_MODEL", "accounts/fireworks/models/llama-v3-8b-instruct")
+    COMPLETIONS_URL = "https://api.fireworks.ai/inference/v1/chat/completions"
 
-if not FIRE_API_KEY:
-    raise Exception("❌ FIREWORKS_API_KEY missing in .env")
+if not API_KEY:
+    raise RuntimeError("Set GROQ_API_KEY or FIREWORKS_API_KEY")
 
 HEADERS = {
-    "Authorization": f"Bearer {FIRE_API_KEY}",
+    "Authorization": f"Bearer {API_KEY}",
     "Content-Type": "application/json"
 }
 
 # ----------------------------------------------------------
 # FastAPI APP
 # ----------------------------------------------------------
-app = FastAPI(title="HealthGuard AI Backend (Fireworks Edition)")
+app = FastAPI(title="HealthGuard AI Backend")
 
 app.add_middleware(
     CORSMiddleware,
@@ -59,9 +65,9 @@ class LifestyleRequest(BaseModel):
     inputData: dict
 
 # ----------------------------------------------------------
-# Fireworks Helper Function
+# Inference Helper Function
 # ----------------------------------------------------------
-def ask_fireworks(prompt: str, model: str = FIRE_MODEL, max_tokens: int = 800):
+def ask_model(prompt: str, model: str = MODEL, max_tokens: int = 800):
     try:
         payload = {
             "model": model,
@@ -70,14 +76,18 @@ def ask_fireworks(prompt: str, model: str = FIRE_MODEL, max_tokens: int = 800):
             "temperature": 0.6
         }
 
-        res = requests.post(FIRE_URL, json=payload, headers=HEADERS)
+        if GROQ_API_KEY:
+            payload["max_completion_tokens"] = payload.pop("max_tokens")
+            payload["reasoning_effort"] = "low"
+
+        res = requests.post(COMPLETIONS_URL, json=payload, headers=HEADERS, timeout=45)
         res.raise_for_status()
 
         data = res.json()
         return data["choices"][0]["message"]["content"]
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Fireworks Error: {e}")
+        raise HTTPException(status_code=500, detail=f"Inference error: {e}")
 
 def extract_json_from_text(text: str) -> dict:
     """Extract first valid JSON object from a string (handles markdown code blocks)."""
@@ -128,7 +138,7 @@ Required format:
 Symptoms to analyze: {symptoms}
 """
 
-    raw = ask_fireworks(prompt)
+    raw = ask_model(prompt)
 
     parsed = extract_json_from_text(raw)
     return {"response": parsed}
@@ -153,7 +163,7 @@ Write detailed sections:
 - Disclaimer
 """
 
-    text = ask_fireworks(prompt, max_tokens=900)
+    text = ask_model(prompt, max_tokens=900)
     return {"report": text}
 
 # ----------------------------------------------------------
@@ -218,7 +228,7 @@ async def upload_report(file: UploadFile = File(...)):
 # ----------------------------------------------------------
 @app.get("/")
 def root():
-    return {"message": "Python Fireworks AI Backend Running 🚀"}
+    return {"message": "Python AI Backend Running 🚀"}
 
 # ----------------------------------------------------------
 # Run server
