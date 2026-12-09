@@ -13,6 +13,19 @@ export const listRecords = async (req, res, next) => {
   }
 };
 
+// GET /api/records/me
+export const listMyRecords = async (req, res, next) => {
+  try {
+    const records = await Record.find({ user: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    res.json({ records });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // POST /api/records
 export const createRecord = async (req, res, next) => {
   try {
