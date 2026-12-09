@@ -4,10 +4,39 @@ import api from "../api/axios";
 import { useNavigate, Link } from "react-router-dom";
 import { UserPlus } from "lucide-react";
 
+function validationMessage(value) {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return [...new Set(value.map(validationMessage).filter(Boolean))].join(" ");
+  }
+  if (!value || typeof value !== "object") return "";
+  return validationMessage(value.message) || validationMessage(value.msg);
+}
+
+function signupErrorMessage(error) {
+  const response = error.response;
+  if (!response && error.code === "ERR_NETWORK") {
+    return "Could not reach the server. Please try again.";
+  }
+  if (response?.status >= 400 && response.status < 500) {
+    const data = response.data;
+    return (
+      validationMessage(data?.errors) ||
+      validationMessage(data?.detail) ||
+      validationMessage(data?.message) ||
+      validationMessage(data?.error) ||
+      "Could not create your account. Check your details and try again."
+    );
+  }
+  return "Signup failed. Please try again.";
+}
+
 export default function Signup() {
   const navigate = useNavigate();
   const { login } = useContext(AuthContext);
 
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     first_name: "",
     last_name: "",
@@ -21,34 +50,21 @@ export default function Signup() {
 
   const handleSignup = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setError("");
+    setSubmitting(true);
 
     try {
-      // 1️⃣ Call Node.js signup API
-      const res = await api.post("/auth/signup", form);
-
-      if (!res.data.token) {
-        throw new Error("Token missing from response");
+      const { data } = await api.post("/auth/signup", form);
+      if (typeof data?.token !== "string" || !data.token || !data.user) {
+        throw new Error("Invalid signup response");
       }
-
-      const token = res.data.token;
-
-      // 2️⃣ Save user auth in context
-      login(res.data.user, token);
-
-      // 3️⃣ Set Authorization header for future API calls
-      api.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-
-      // 4️⃣ Navigate to homepage
+      login(data.user, data.token);
       navigate("/");
-
     } catch (err) {
-      console.error("Signup Error:", err);
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        "Signup failed. Please try again.";
-      alert(message);
+      setError(signupErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -100,8 +116,18 @@ export default function Signup() {
           required
         />
 
-        <button className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-semibold shadow">
-          Create Account
+        {error && (
+          <p role="alert" className="text-sm text-red-700">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-semibold shadow disabled:opacity-60"
+        >
+          {submitting ? "Creating account..." : "Create Account"}
         </button>
 
       </form>
