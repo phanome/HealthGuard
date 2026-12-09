@@ -1,103 +1,107 @@
-import React, { useEffect, useState, useContext } from "react";
+import { useContext, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Activity, ArrowUpRight, ChevronDown, ClipboardList, Leaf, Mail } from "lucide-react";
+import ReactMarkdown from "react-markdown";
 import api from "../api/axios";
 import { AuthContext } from "../context/AuthContext";
-import { Activity, FileBarChart, Clock, ChevronDown } from "lucide-react";
 
 export default function Profile() {
   const { user } = useContext(AuthContext);
   const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [openIndex, setOpenIndex] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchRecords = async () => {
-      try {
-        const res = await api.get("/api/records/me");
-        setRecords(res.data.records);
-      } catch (err) {
-        console.error(err);
-      }
-      setLoading(false);
-    };
+    const controller = new AbortController();
+    api.get("/records/me", { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setRecords(Array.isArray(data.records) ? data.records : []);
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("error");
+      });
+    return () => controller.abort();
+  }, [attempt]);
 
-    fetchRecords();
-  }, []);
-
-  if (loading) return <p>Loading...</p>;
+  const names = [user?.first_name, user?.last_name].filter(Boolean);
+  const initials = names.map((name) => name[0]).join("").toUpperCase();
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:py-12">
+      <h1 className="text-3xl font-bold tracking-tight text-slate-950">My Profile</h1>
+      <section aria-label="Account details" className="flex flex-wrap items-center gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-6 sm:p-8">
+        <div aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-indigo-700 text-xl font-semibold text-white">
+          {initials || user?.email?.[0]?.toUpperCase() || "HG"}
+        </div>
+        <div className="min-w-0">
+          <h2 className="break-words text-xl font-semibold text-slate-950">{names.join(" ") || "HealthGuard account"}</h2>
+          {user?.email && (
+            <p className="mt-1 flex items-center gap-2 break-all text-sm text-slate-700">
+              <Mail aria-hidden="true" className="h-4 w-4 shrink-0" /> {user.email}
+            </p>
+          )}
+        </div>
+      </section>
 
-      {/* User Info Card */}
-      <div className="bg-white p-6 rounded-xl shadow mb-8 border border-slate-200">
-        <h2 className="text-2xl font-bold mb-1 text-slate-900">My Profile</h2>
-        <p className="text-slate-600">
-          {user.first_name} {user.last_name}
-        </p>
-        <p className="text-slate-600">{user.email}</p>
-      </div>
+      <nav aria-label="Health tools" className="grid gap-3 sm:grid-cols-2">
+        <Link to="/symptom-checker" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 font-medium text-slate-900 hover:border-indigo-300 hover:bg-indigo-50">
+          <Activity aria-hidden="true" className="h-5 w-5 text-indigo-600" /> Symptom Checker
+          <ArrowUpRight aria-hidden="true" className="ml-auto h-4 w-4" />
+        </Link>
+        <Link to="/lifestyle-enhancer" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 font-medium text-slate-900 hover:border-emerald-300 hover:bg-emerald-50">
+          <Leaf aria-hidden="true" className="h-5 w-5 text-emerald-700" /> Lifestyle Enhancer
+          <ArrowUpRight aria-hidden="true" className="ml-auto h-4 w-4" />
+        </Link>
+      </nav>
 
-      {/* Records Section */}
-      <h3 className="text-xl font-bold mb-4 text-slate-800">My Records</h3>
-
-      {records.length === 0 && (
-        <p className="text-slate-500">No records yet. Try using SymptomChecker or LifestyleEnhancer.</p>
-      )}
-
-      <div className="space-y-4">
-        {records.map((record, index) => (
-          <div
-            key={record._id}
-            className="bg-white border border-slate-200 rounded-xl shadow p-5 cursor-pointer"
-            onClick={() => setOpenIndex(openIndex === index ? null : index)}
-          >
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-3">
-
-                {record.type === "symptom" ? (
-                  <Activity className="w-6 h-6 text-indigo-600" />
-                ) : (
-                  <FileBarChart className="w-6 h-6 text-green-600" />
-                )}
-
-                <div>
-                  <h4 className="text-lg font-semibold capitalize">
-                    {record.type} record
-                  </h4>
-                  <p className="text-sm text-slate-500 flex items-center gap-1">
-                    <Clock className="w-4 h-4" />
-                    {new Date(record.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-
-              <ChevronDown
-                className={`w-5 h-5 text-slate-500 transition-transform ${
-                  openIndex === index ? "rotate-180" : ""
-                }`}
-              />
-            </div>
-
-            {/* Expandable Section */}
-            {openIndex === index && (
-              <div className="mt-4 border-t pt-4">
-
-                <h5 className="font-semibold text-slate-700 mb-2">Input Data</h5>
-                <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-x-auto">
-                  {JSON.stringify(record.inputData, null, 2)}
-                </pre>
-
-                <h5 className="font-semibold text-slate-700 mt-4 mb-2">AI Result</h5>
-                <div className="bg-indigo-50 p-4 rounded-lg text-sm text-slate-800 leading-relaxed">
-                  {record.aiResult || "No AI output stored"}
-                </div>
-
-              </div>
-            )}
+      <section aria-labelledby="profile-records" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 id="profile-records" className="flex items-center gap-2 text-xl font-semibold text-slate-950">
+          <ClipboardList aria-hidden="true" className="h-5 w-5 text-indigo-600" /> My Records
+        </h2>
+        {status === "loading" && <p role="status" className="text-sm text-slate-600">Loading your records…</p>}
+        {status === "error" && (
+          <div role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-900">
+            <p>We couldn’t load your records.</p>
+            <button type="button" className="mt-2 font-semibold underline" onClick={() => {
+              setStatus("loading");
+              setAttempt((previous) => previous + 1);
+            }}>Try again</button>
           </div>
-        ))}
-      </div>
-
-    </div>
+        )}
+        {status === "ready" && !records.length && (
+          <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">No saved records yet.</p>
+        )}
+        {records.map((record) => {
+          const isSymptom = record.type === "symptom";
+          const Icon = isSymptom ? Activity : Leaf;
+          return (
+            <details key={record._id} className="group rounded-xl border border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl p-4 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                <Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${isSymptom ? "text-indigo-600" : "text-emerald-700"}`} />
+                <span>
+                  <span className="block font-semibold text-slate-900">{isSymptom ? "Symptom check" : "Lifestyle plan"}</span>
+                  {record.createdAt && <time dateTime={record.createdAt} className="text-sm text-slate-600">{new Date(record.createdAt).toLocaleString()}</time>}
+                </span>
+                <ChevronDown aria-hidden="true" className="ml-auto h-5 w-5 shrink-0 text-slate-500 group-open:rotate-180" />
+              </summary>
+              <div className="space-y-4 border-t border-slate-200 p-4 break-words">
+                <div>
+                  <h3 className="mb-2 font-semibold text-slate-900">Input details</h3>
+                  <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-xs">{JSON.stringify(record.inputData, null, 2)}</pre>
+                </div>
+                <div>
+                  <h3 className="mb-2 font-semibold text-slate-900">AI result</h3>
+                  <div className="prose prose-sm prose-slate max-w-none">
+                    <ReactMarkdown>{record.aiResult || "No AI output stored."}</ReactMarkdown>
+                  </div>
+                </div>
+              </div>
+            </details>
+          );
+        })}
+      </section>
+    </main>
   );
 }
