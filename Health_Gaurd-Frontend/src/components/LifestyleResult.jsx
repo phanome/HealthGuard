@@ -16,7 +16,29 @@ const card = {
   visible: { opacity: 1, y: 0 }
 };
 
-export default function LifestyleResult({ data = {} }) {
+const markdownComponents = {
+  h1: ({ node, ...props }) => <h3 {...props} />,
+  h2: ({ node, ...props }) => <h3 {...props} />,
+  table: ({ node, ...props }) => (
+    <div className="overflow-x-auto">
+      <table {...props} />
+    </div>
+  ),
+};
+
+function LifestyleReport({ report }) {
+  return (
+    <div className="prose prose-slate max-w-none break-words rounded-2xl border border-slate-200 bg-slate-50 p-4 leading-relaxed sm:p-6 prose-headings:scroll-mt-20 prose-headings:text-indigo-950 prose-h3:mt-7 prose-h3:border-b prose-h3:border-slate-200 prose-h3:pb-2 prose-strong:text-slate-900 prose-table:my-2 prose-th:bg-indigo-50 prose-th:p-3 prose-td:p-3 print:border-0 print:bg-white print:p-0">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+        {report.trim() || "No report generated."}
+      </ReactMarkdown>
+    </div>
+  );
+}
+
+export default function LifestyleResult({ data = {}, report }) {
+  if (typeof report === "string") return <LifestyleReport report={report} />;
+
   const sections = [
     {
       title: "Health Summary",
