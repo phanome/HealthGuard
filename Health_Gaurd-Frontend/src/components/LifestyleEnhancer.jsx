@@ -12,7 +12,7 @@ import {
   FileBarChart,
   Loader2,
 } from "lucide-react";
-import ReactMarkdown from "react-markdown";
+import LifestyleResult from "./LifestyleResult";
 
 /* ----------------------------------
    Reusable Input
@@ -194,10 +194,8 @@ export default function LifestyleEnhancer() {
       case 6:
         return (
           <StepCard title="Your Personalized Lifestyle Plan" icon={<FileBarChart />}>
-            <div className="prose max-w-full">
-              <ReactMarkdown>{report || "No report generated."}</ReactMarkdown>
-            </div>
-            <button onClick={() => window.print()} className="mt-4 flex gap-2 text-slate-600">
+            <LifestyleResult report={report} />
+            <button onClick={() => window.print()} className="mt-4 flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 print:hidden">
               <Save className="w-4 h-4" /> Save / Print
             </button>
           </StepCard>
