@@ -12,7 +12,7 @@ services:
     runtime: node
     rootDir: Health_Gaurd-Backend
     buildCommand: npm install
-    startCommand: node src/index.js
+    startCommand: npm start
     plan: free
     envVars:
       - key: NODE_ENV
@@ -25,10 +25,6 @@ services:
         sync: false
       - key: JWT_EXPIRES_IN
         value: "7d"
-      - key: FIREWORKS_API_KEY
-        sync: false
-      - key: FIREWORKS_MODEL
-        value: accounts/fireworks/models/gpt-oss-20b
       - key: FRONTEND_ORIGIN
         sync: false        # Set to your Vercel frontend URL
       - key: PYTHON_SERVER_URL
@@ -45,7 +41,5 @@ services:
     startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
     plan: free
     envVars:
-      - key: FIREWORKS_API_KEY
+      - key: GROQ_API_KEY
         sync: false
-      - key: FIREWORKS_MODEL
-        value: accounts/fireworks/models/gpt-oss-20b

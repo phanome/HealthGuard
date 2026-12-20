@@ -1,124 +1,86 @@
-# ==========================================================
-# FASTAPI SERVER (Fireworks.ai + OCR)
-# ==========================================================
 
-import os
+# FASTAPI SERVER (Groq and OCR)
+
+import os # Used to access environment variables
 import json
-import tempfile
-import re
-from datetime import datetime
+from io import BytesIO # Used to handle in-memory binary streams (for image processing) so we can read uploaded files without saving them to disk
+import re # Regular Expression or extracting patterns from text
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, UploadFile, File
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
-from pdf2image import convert_from_path
+from fastapi import FastAPI, HTTPException, UploadFile
+from pydantic import BaseModel, ValidationError
+# This tells FastAPI that the request body must contain a field named message containing a string.
+from pdf2image import convert_from_bytes
 from PIL import Image
 import pytesseract
 import requests
 
-# ----------------------------------------------------------
+
 # ENV + API SETUP
-# ----------------------------------------------------------
+
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if GROQ_API_KEY:
-    API_KEY = GROQ_API_KEY
-    MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-    COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
-else:
-    API_KEY = os.getenv("FIREWORKS_API_KEY")
-    MODEL = os.getenv("FIREWORKS_MODEL", "accounts/fireworks/models/llama-v3-8b-instruct")
-    COMPLETIONS_URL = "https://api.fireworks.ai/inference/v1/chat/completions"
+if not GROQ_API_KEY:
+    raise RuntimeError("Set GROQ_API_KEY in Server/.env or the environment")
 
-if not API_KEY:
-    raise RuntimeError("Set GROQ_API_KEY or FIREWORKS_API_KEY")
+MODEL = "openai/gpt-oss-20b"
+COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 HEADERS = {
-    "Authorization": f"Bearer {API_KEY}",
+    "Authorization": f"Bearer {GROQ_API_KEY}",
     "Content-Type": "application/json"
 }
 
-# ----------------------------------------------------------
+
 # FastAPI APP
-# ----------------------------------------------------------
+
 app = FastAPI(title="HealthGuard AI Backend")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
-# ----------------------------------------------------------
 # Pydantic Models
-# ----------------------------------------------------------
+
 class SymptomRequest(BaseModel):
     message: str
-    history: list = []
 
 class LifestyleRequest(BaseModel):
     inputData: dict
 
-# ----------------------------------------------------------
-# Inference Helper Function
-# ----------------------------------------------------------
-def ask_model(prompt: str, model: str = MODEL, max_tokens: int = 800):
+
+class SymptomResult(BaseModel):
+    conditions: list[dict[str, str]]
+    tests: list[dict[str, str]]
+    remedies: list[dict[str, str]]
+    doctor: dict[str, str]
+    disclaimer: dict[str, str]
+
+# INFERENCE FUNCTION
+
+def ask_model(prompt: str, json_mode: bool = False) -> str:
+    payload = {
+        "model": MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_completion_tokens": 900,
+        "reasoning_effort": "low",
+    }
+
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+
     try:
-        payload = {
-            "model": model,
-            "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": max_tokens,
-            "temperature": 0.6
-        }
-
-        if GROQ_API_KEY:
-            payload["max_completion_tokens"] = payload.pop("max_tokens")
-            payload["reasoning_effort"] = "low"
-
         res = requests.post(COMPLETIONS_URL, json=payload, headers=HEADERS, timeout=45)
         res.raise_for_status()
+        content = res.json()["choices"][0]["message"]["content"]
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(status_code=500, detail="AI request failed") from exc
 
-        data = res.json()
-        return data["choices"][0]["message"]["content"]
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference error: {e}")
-
-def extract_json_from_text(text: str) -> dict:
-    """Extract first valid JSON object from a string (handles markdown code blocks)."""
-    # Try direct parse first
-    try:
-        return json.loads(text)
-    except:
-        pass
-
-    # Strip markdown code blocks: ```json ... ``` or ``` ... ```
-    stripped = re.sub(r"```(?:json)?\s*", "", text)
-    stripped = re.sub(r"```", "", stripped)
-    try:
-        return json.loads(stripped.strip())
-    except:
-        pass
-
-    # Find first { ... } block
-    match = re.search(r"\{[\s\S]*\}", text)
-    if match:
-        try:
-            return json.loads(match.group(0))
-        except:
-            pass
-
-    return {"raw_output": text}
+    if not isinstance(content, str) or not content.strip():
+        raise HTTPException(status_code=500, detail="Empty AI response")
+    return content
 
 
-# ----------------------------------------------------------
 # SYMPTOM CHECKER
-# ----------------------------------------------------------
+
 @app.post("/symptom-checker")
 def symptom_checker(req: SymptomRequest):
     symptoms = req.message.strip()
@@ -138,14 +100,16 @@ Required format:
 Symptoms to analyze: {symptoms}
 """
 
-    raw = ask_model(prompt)
+    raw = ask_model(prompt, json_mode=True)
+    try:
+        result = SymptomResult.model_validate_json(raw)
+    except ValidationError as exc:
+        raise HTTPException(status_code=500, detail="Invalid symptom analysis") from exc
 
-    parsed = extract_json_from_text(raw)
-    return {"response": parsed}
+    return {"response": result}
 
-# ----------------------------------------------------------
 # LIFESTYLE ENHANCER
-# ----------------------------------------------------------
+
 @app.post("/lifestyle-enhancer")
 def lifestyle_enhancer(req: LifestyleRequest):
     prompt = f"""
@@ -163,17 +127,14 @@ Write detailed sections:
 - Disclaimer
 """
 
-    text = ask_model(prompt, max_tokens=900)
+    text = ask_model(prompt)
     return {"report": text}
 
 # ----------------------------------------------------------
 # OCR PARSING
 # ----------------------------------------------------------
 def extract_text_from_image(image: Image.Image) -> str:
-    try:
-        return pytesseract.image_to_string(image)
-    except Exception as e:
-        return f"[OCR error] {e}"
+    return pytesseract.image_to_string(image)
 
 def extract_medical_values(text: str) -> dict:
     def find(pattern):
@@ -195,25 +156,23 @@ def extract_medical_values(text: str) -> dict:
 # UPLOAD REPORT (PDF/IMAGE OCR)
 # ----------------------------------------------------------
 @app.post("/upload-report")
-async def upload_report(file: UploadFile = File(...)):
+async def upload_report(file: UploadFile):
     filename = file.filename or "upload"
     ext = filename.split(".")[-1].lower()
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=f".{ext}") as tmp:
-        tmp.write(await file.read())
-        temp_path = tmp.name
+    content = await file.read(20 * 1024 * 1024 + 1)
+    if len(content) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Report exceeds 20 MB")
 
-    extracted_text = ""
     try:
         if ext == "pdf":
-            pages = convert_from_path(temp_path)
-            for p in pages:
-                extracted_text += extract_text_from_image(p) + "\n"
+            pages = convert_from_bytes(content)
+            extracted_text = "\n".join(extract_text_from_image(page) for page in pages)
         else:
-            img = Image.open(temp_path).convert("RGB")
-            extracted_text = extract_text_from_image(img)
-    except Exception as e:
-        extracted_text = f"[OCR error] {e}"
+            with Image.open(BytesIO(content)) as img:
+                extracted_text = extract_text_from_image(img.convert("RGB"))
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Cannot read report") from exc
 
     parsed_values = extract_medical_values(extracted_text)
 
@@ -228,7 +187,7 @@ async def upload_report(file: UploadFile = File(...)):
 # ----------------------------------------------------------
 @app.get("/")
 def root():
-    return {"message": "Python AI Backend Running 🚀"}
+    return {"message": "Python AI Backend Running "}
 
 # ----------------------------------------------------------
 # Run server

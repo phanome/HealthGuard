@@ -1,9 +1,22 @@
+import SymptomResult from "./SymptomResult";
 import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, ArrowUpRight, ChevronDown, ClipboardList, Leaf, Mail } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import api from "../api/axios";
 import { AuthContext } from "../context/AuthContext";
+
+function SavedResult({ record }) {
+  if (record.type === "symptom") {
+    try {
+      const result = JSON.parse(record.aiResult);
+      if (Array.isArray(result?.conditions)) return <SymptomResult data={result} />;
+    } catch {
+      // Older symptom records can contain plain text.
+    }
+  }
+  return <ReactMarkdown>{record.aiResult || "No AI output stored."}</ReactMarkdown>;
+}
 
 export default function Profile() {
   const { user } = useContext(AuthContext);
@@ -71,7 +84,7 @@ export default function Profile() {
           </div>
         )}
         {status === "ready" && !records.length && (
-          <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">No saved records yet.</p>
+          <p className="rounded-xl border border-dashed border-slate-300 p-5 text-sm text-slate-600">No saved records yet. Choose “Save to profile” after a symptom check or lifestyle plan.</p>
         )}
         {records.map((record) => {
           const isSymptom = record.type === "symptom";
@@ -94,7 +107,7 @@ export default function Profile() {
                 <div>
                   <h3 className="mb-2 font-semibold text-slate-900">AI result</h3>
                   <div className="prose prose-sm prose-slate max-w-none">
-                    <ReactMarkdown>{record.aiResult || "No AI output stored."}</ReactMarkdown>
+                    <SavedResult record={record} />
                   </div>
                 </div>
               </div>

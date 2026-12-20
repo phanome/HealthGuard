@@ -1,10 +1,10 @@
+import SaveRecord from "./SaveRecord";
 import React, { useState } from "react";
 import api from "../api/api";
 import SymptomResult from "./SymptomResult";
 
 export default function SymptomChecker() {
   const [input, setInput] = useState("");
-  const [history, setHistory] = useState([]);
   const [structured, setStructured] = useState(null);
   const [loading, setLoading] = useState(false);
   const [locLoading, setLocLoading] = useState(false);
@@ -77,16 +77,10 @@ export default function SymptomChecker() {
     msg += `\n\nUser Location: ${location.city}, ${location.state}, ${location.country}`;
   }
 
-  const newHistory = [...history, { role: "user", content: msg }];
-  setHistory(newHistory);
-
   try {
     setLoading(true);
 
-    const res = await api.post("/ai/symptom-checker", {
-      message: msg,
-      history: newHistory,
-    });
+    const res = await api.post("/ai/symptom-checker", { message: msg });
 
     const payload = res.data?.response || res.data;
 
@@ -101,7 +95,7 @@ export default function SymptomChecker() {
       return;
     }
 
-    setStructured(payload);
+    setStructured({ message: input.trim(), result: payload });
     setInput("");
   } catch (err) {
     console.error(err);
@@ -167,7 +161,9 @@ export default function SymptomChecker() {
 
       {structured && (
         <div className="mt-6">
-          <SymptomResult data={structured} />
+          <SaveRecord type="symptom" inputData={{ message: structured.message }}
+            aiResult={JSON.stringify(structured.result)} />
+          <SymptomResult data={structured.result} />
         </div>
       )}
     </div>

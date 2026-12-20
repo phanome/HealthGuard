@@ -7,7 +7,6 @@ import {
   User,
   HeartPulse,
 } from "lucide-react";
-import { cn } from "../libb/utils.js";
 import AvatarMenu from "./AvatarMenu";
 import { AuthContext } from "../context/AuthContext";
 
@@ -53,18 +52,12 @@ export default function Layout({ children }) {
                 <Link
                   key={item.name}
                   to={item.path}
-                  className={cn(
-                    "group flex items-center px-3 py-2.5 rounded-lg font-medium transition-colors",
-                    isActive
-                      ? "bg-teal-50 text-teal-700"
-                      : "text-slate-600 hover:bg-slate-50"
-                  )}
+                  className={`group flex items-center px-3 py-2.5 rounded-lg font-medium transition-colors ${
+                    isActive ? "bg-teal-50 text-teal-700" : "text-slate-600 hover:bg-slate-50"
+                  }`}
                 >
                   <item.icon
-                    className={cn(
-                      "mr-3 h-5 w-5",
-                      isActive ? "text-teal-600" : "text-slate-400"
-                    )}
+                    className={`mr-3 h-5 w-5 ${isActive ? "text-teal-600" : "text-slate-400"}`}
                   />
                   {item.name}
                 </Link>

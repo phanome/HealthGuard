@@ -1,3 +1,4 @@
+import SaveRecord from "./SaveRecord";
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import api from "../api/api";
@@ -42,7 +43,7 @@ const InputField = ({ label, name, value, onChange, unit }) => (
 export default function LifestyleEnhancer() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  const [report, setReport] = useState("");
+  const [plan, setPlan] = useState(null);
 
   /* -------- SINGLE SOURCE OF TRUTH -------- */
   const [formData, setFormData] = useState({
@@ -83,7 +84,9 @@ export default function LifestyleEnhancer() {
       const res = await api.post("/ai/lifestyle-enhancer", {
         inputData: formData,
       });
-      setReport(res.data?.report || "");
+      const report = res.data?.report;
+      if (typeof report !== "string" || !report.trim()) throw new Error("Empty plan");
+      setPlan({ inputData: formData, report });
       setStep(6);
     } catch (err) {
       console.error(err);
@@ -194,7 +197,8 @@ export default function LifestyleEnhancer() {
       case 6:
         return (
           <StepCard title="Your Personalized Lifestyle Plan" icon={<FileBarChart />}>
-            <LifestyleResult report={report} />
+            <SaveRecord type="lifestyle" inputData={plan.inputData} aiResult={plan.report} />
+            <LifestyleResult report={plan.report} />
             <button onClick={() => window.print()} className="mt-4 flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 print:hidden">
               <Save className="w-4 h-4" /> Save / Print
             </button>
